@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root debug="1" QaTest="0">
+  <server id="1" name="Offline" ip="127.0.0.1" port="9000" status="1" world="1" mark="0" channel="0" placard=""/>
+</root>
