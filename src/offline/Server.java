@@ -32,9 +32,10 @@ public class Server implements Runnable {
                     while ((line = in.readLine()) != null && line.length() > 0) { }
                     log("http " + first);
                     boolean ver = first != null && first.contains("/upgrade/package/version.ver");
-                    byte[] body = ver ? new byte[] {0, 0, 0, 40} : new byte[0];
+                    boolean white = first != null && first.contains("/checkwhite.php");
+                    byte[] body = ver ? new byte[] {0, 0, 0, 40} : white ? new byte[] {'1'} : new byte[0];
                     OutputStream out = c.getOutputStream();
-                    out.write(("HTTP/1.1 " + (ver ? "200 OK" : "404 Not Found") + "\r\nContent-Length: "
+                    out.write(("HTTP/1.1 " + (ver || white ? "200 OK" : "404 Not Found") + "\r\nContent-Length: "
                             + body.length + "\r\nConnection: close\r\n\r\n").getBytes("ISO-8859-1"));
                     out.write(body);
                     out.flush();

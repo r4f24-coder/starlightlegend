@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.Environment;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.RandomAccessFile;
 
 /** Dijalankan Android otomatis saat aplikasi dibuka, jadi kode game tidak perlu diubah. */
 public class Starter extends ContentProvider {
@@ -25,11 +26,25 @@ public class Starter extends ContentProvider {
                 + "port=\"9000\" status=\"1\" world=\"1\" mark=\"0\" channel=\"0\" placard=\"\"/></root>");
         write(new File(game, "updateConfig.xml"),
                 "<root><android><url>127.0.0.1:8080</url><ver>40</ver><loginPackage>off</loginPackage></android></root>");
+        redirectAdminServer(new File(game, "GameConfig.xml"));
         Thread t = new Thread(new Server());
         t.setDaemon(true);
         t.start();
         return true;
     }
+    /** Arahkan server admin lama ke server di dalam APK. */
+    private static void redirectAdminServer(File f) {
+        if (!f.isFile()) return;
+        try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+            byte[] data = new byte[(int) r.length()];
+            r.readFully(data);
+            String text = new String(data, "UTF-8");
+            write(f, text.replaceAll("<gmServer>[^<]*</gmServer>", "<gmServer>127.0.0.1:8080</gmServer>"));
+        } catch (Exception e) {
+            System.out.println("OFFLINE gagal ubah " + f + ": " + e);
+        }
+    }
+
     private static void write(File f, String text) {
         try (FileOutputStream o = new FileOutputStream(f)) {
             o.write(text.getBytes("UTF-8"));
