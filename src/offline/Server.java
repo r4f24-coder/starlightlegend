@@ -62,9 +62,10 @@ public class Server implements Runnable {
             while (true) {
                 int total = u16(in), id = u16(in), size = u16(in);
                 if (total < 6 || size > total - 6) return;
-                in.readFully(new byte[total - 6]);
+                byte[] data = new byte[total - 6];
+                in.readFully(data);
                 log("terima id=" + id + " ukuran=" + size);
-                byte[] answer = reply(id);
+                byte[] answer = reply(id, data);
                 if (answer != null) { out.write(answer); out.flush(); }
             }
         } catch (IOException e) {
@@ -92,7 +93,7 @@ public class Server implements Runnable {
         return o.toByteArray();
     }
 
-    static byte[] reply(int id) {
+    static byte[] reply(int id, byte[] data) {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         if (id == 1112) {            // LoginServer
             num(b, 1, 0); text(b, 2, "pemain"); num(b, 3, 1);
@@ -101,9 +102,44 @@ public class Server implements Runnable {
         if (id == 1037) {            // LoginScene (peta dan posisi masih tebakan)
             num(b, 2, 1); num(b, 3, System.currentTimeMillis() / 1000); num(b, 4, 1);
             num(b, 5, 500); num(b, 6, 500); num(b, 7, 1); num(b, 8, 1001); num(b, 10, 0);
-            num(b, 11, 1); text(b, 12, "Pemain"); text(b, 13, "pemain"); num(b, 16, 0);
+            num(b, 11, 0); text(b, 12, "Pemain"); text(b, 13, "pemain"); num(b, 16, 0);
             return packet(1038, b);
         }
+        if (id == 1051) {            // Ping -> waktu server
+            num(b, 1, System.currentTimeMillis() / 1000);
+            return packet(1052, b);
+        }
+        if (id == 1041) {            // Buat karakter
+            byte[] name = field(field(data, 1), 14);
+            num(b, 1, 1); text(b, 2, new String(name, java.nio.charset.StandardCharsets.UTF_8));
+            num(b, 3, 1); num(b, 4, 1); num(b, 5, System.currentTimeMillis() / 1000);
+            return packet(1042, b);
+        }
         return null;
+    }
+
+    /** Ambil isi field bertipe teks/pesan dari data protobuf; kosong kalau tidak ada. */
+    static byte[] field(byte[] d, int wanted) {
+        int[] p = {0};
+        while (p[0] < d.length) {
+            long key = readVarint(d, p);
+            if ((key & 7) == 0) { readVarint(d, p); continue; }
+            if ((key & 7) != 2) break;
+            int n = (int) readVarint(d, p);
+            if (n < 0 || n > d.length - p[0]) break;
+            if (key >>> 3 == wanted) return java.util.Arrays.copyOfRange(d, p[0], p[0] + n);
+            p[0] += n;
+        }
+        return new byte[0];
+    }
+
+    static long readVarint(byte[] d, int[] p) {
+        long v = 0;
+        for (int shift = 0; p[0] < d.length && shift < 64; shift += 7) {
+            int x = d[p[0]++];
+            v |= (long) (x & 0x7F) << shift;
+            if ((x & 0x80) == 0) break;
+        }
+        return v;
     }
 }
