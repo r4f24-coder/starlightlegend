@@ -1,0 +1,27 @@
+name: Bangun APK offline
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bangun
+        run: |
+          set -e
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          JAR=$(ls $ANDROID_HOME/platforms/*/android.jar | sort -V | tail -1)
+          curl -fsSL -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar
+          mkdir -p out/class out/dex
+          javac --release 8 -cp $JAR -d out/class src/offline/*.java
+          $BT/d8 --min-api 21 --lib $JAR --output out/dex out/class/offline/*.class
+          java -jar apktool.jar d -s -o out/apk input/game.apk
+          python3 patch_manifest.py out/apk/AndroidManifest.xml
+          java -jar apktool.jar b -o out/raw.apk out/apk
+          cp out/dex/classes.dex out/classes2.dex
+          (cd out && zip -q raw.apk classes2.dex)
+          $BT/zipalign -f 4 out/raw.apk out/aligned.apk
+          $BT/apksigner sign --ks kunci.jks --ks-pass pass:offline123 --out starlight-offline.apk out/aligned.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starlight-offline
+          path: starlight-offline.apk
