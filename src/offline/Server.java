@@ -7,7 +7,10 @@ import java.net.*;
 public class Server implements Runnable {
     public static final int PORT = 9000;
 
+    public static final int HTTP_PORT = 8080;
+
     public void run() {
+        new Thread(Server::web).start();
         try (ServerSocket s = new ServerSocket(PORT, 4, InetAddress.getByName("127.0.0.1"))) {
             while (true) {
                 final Socket c = s.accept();
@@ -15,6 +18,32 @@ public class Server implements Runnable {
             }
         } catch (IOException e) {
             log("server gagal: " + e);
+        }
+    }
+
+    /** Pengganti server update lama: menjawab nomor versi 40. */
+    static void web() {
+        try (ServerSocket s = new ServerSocket(HTTP_PORT, 8, InetAddress.getByName("127.0.0.1"))) {
+            while (true) {
+                try (Socket c = s.accept()) {
+                    c.setSoTimeout(5000);
+                    BufferedReader in = new BufferedReader(new InputStreamReader(c.getInputStream(), "ISO-8859-1"));
+                    String first = in.readLine(), line;
+                    while ((line = in.readLine()) != null && line.length() > 0) { }
+                    log("http " + first);
+                    boolean ver = first != null && first.contains("/upgrade/package/version.ver");
+                    byte[] body = ver ? new byte[] {0, 0, 0, 40} : new byte[0];
+                    OutputStream out = c.getOutputStream();
+                    out.write(("HTTP/1.1 " + (ver ? "200 OK" : "404 Not Found") + "\r\nContent-Length: "
+                            + body.length + "\r\nConnection: close\r\n\r\n").getBytes("ISO-8859-1"));
+                    out.write(body);
+                    out.flush();
+                } catch (IOException e) {
+                    log("http gagal: " + e);
+                }
+            }
+        } catch (IOException e) {
+            log("web gagal: " + e);
         }
     }
 
