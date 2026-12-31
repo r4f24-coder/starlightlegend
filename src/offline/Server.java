@@ -109,13 +109,68 @@ public class Server implements Runnable {
             num(b, 1, System.currentTimeMillis() / 1000);
             return packet(1052, b);
         }
+        if (id == 1035) {            // Masuk game -> data peta lalu data karakter
+            return enterGame();
+        }
         if (id == 1041) {            // Buat karakter
-            byte[] name = field(field(data, 1), 14);
+            byte[] profile = field(data, 1);
+            byte[] name = field(profile, 14);
+            charName = new String(name, java.nio.charset.StandardCharsets.UTF_8);
+            sex = number(profile, 3, 1);
+            metier = number(profile, 10, 1);
+            hair = number(profile, 11, 1);
+            face = number(profile, 12, 1);
             num(b, 1, 1); text(b, 2, new String(name, java.nio.charset.StandardCharsets.UTF_8));
             num(b, 3, 1); num(b, 4, 1); num(b, 5, System.currentTimeMillis() / 1000);
             return packet(1042, b);
         }
         return null;
+    }
+
+    static String charName = "Pemain";
+    static long sex = 1, metier = 1, hair = 1, face = 1;
+
+    /** Titik muncul di peta 1 (desa pemula), dalam petak 40 piksel. */
+    static final int MAP_ID = 1, POS_X = 10, POS_Y = 18;
+
+    /** Sub-bagian data karakter yang wajib ada walau kosong. */
+    static final String EMPTY_PARTS = "42740a0012001a061a003a007a00221f1a1bca0200f20200fa0200820300aa0300ba0500c20500ca05009a06002a002a003224520062006a00da0100f201009a0200c20200ea0200f202008a03009203009a0300a203003a0042060a00120062004a0052005a0062006a0732003a00e2010072007a00a201022200e20100e20200ea0200f202008203008a0300";
+
+    static byte[] enterGame() {
+        ByteArrayOutputStream all = new ByteArrayOutputStream();
+        ByteArrayOutputStream m = new ByteArrayOutputStream();
+        num(m, 2, MAP_ID); num(m, 3, 1); num(m, 4, POS_X); num(m, 5, 1); num(m, 8, POS_Y); num(m, 9, 1);
+        byte[] map = packet(3076, m);
+        all.write(map, 0, map.length);
+        for (int part = 0; part < 2; part++) {
+            ByteArrayOutputStream p = new ByteArrayOutputStream();
+            num(p, 1, part); num(p, 2, 1); num(p, 3, 1001); num(p, 4, metier); num(p, 5, sex);
+            num(p, 6, 1); num(p, 9, POS_Y); num(p, 10, POS_X); num(p, 11, 1);
+            num(p, 21, 1000); num(p, 22, 1000); num(p, 24, 100);
+            num(p, 25, face); num(p, 26, hair); num(p, 55, System.currentTimeMillis() / 1000);
+            for (int i = 0; i < EMPTY_PARTS.length(); i += 2) {
+                p.write(Integer.parseInt(EMPTY_PARTS.substring(i, i + 2), 16));
+            }
+            byte[] pro = packet(2048, p);
+            all.write(pro, 0, pro.length);
+        }
+        return all.toByteArray();
+    }
+
+    static long number(byte[] d, int wanted, long fallback) {
+        int[] p = {0};
+        while (p[0] < d.length) {
+            long key = readVarint(d, p);
+            if ((key & 7) == 0) {
+                long v = readVarint(d, p);
+                if (key >>> 3 == wanted) return v;
+            } else if ((key & 7) == 2) {
+                int n = (int) readVarint(d, p);
+                if (n < 0 || n > d.length - p[0]) break;
+                p[0] += n;
+            } else break;
+        }
+        return fallback;
     }
 
     /** Ambil isi field bertipe teks/pesan dari data protobuf; kosong kalau tidak ada. */
