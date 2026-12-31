@@ -1,5 +1,7 @@
 name: Bangun APK offline
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -14,14 +16,14 @@ jobs:
           mkdir -p out/class out/dex
           javac --release 8 -cp $JAR -d out/class src/offline/*.java
           $BT/d8 --min-api 21 --lib $JAR --output out/dex out/class/offline/*.class
-          java -jar apktool.jar d -s -o out/apk input/game.apk
+          java -jar apktool.jar d -s -o out/apk input/*.apk
           python3 patch_manifest.py out/apk/AndroidManifest.xml
           java -jar apktool.jar b -o out/raw.apk out/apk
           cp out/dex/classes.dex out/classes2.dex
           (cd out && zip -q raw.apk classes2.dex)
           $BT/zipalign -f 4 out/raw.apk out/aligned.apk
           $BT/apksigner sign --ks kunci.jks --ks-pass pass:offline123 --out starlight-offline.apk out/aligned.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: starlight-offline
-          path: starlight-offline.apk
+      - name: Rilis
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create build-${{ github.run_number }} starlight-offline.apk --title "Build ${{ github.run_number }}" --notes "Versi baru"
