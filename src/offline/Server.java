@@ -188,7 +188,7 @@ public class Server implements Runnable {
             String[] v = entry.split(":");
             if (Integer.parseInt(v[0]) == target) {
                 mapId = target; posX = Integer.parseInt(v[1]); posY = Integer.parseInt(v[2]);
-                return mapNotice();
+                return changeScene();
             }
         }
         log("peta belum dikenal: " + target);
@@ -199,6 +199,13 @@ public class Server implements Runnable {
         ByteArrayOutputStream m = new ByteArrayOutputStream();
         num(m, 2, mapId); num(m, 3, 1); num(m, 4, posX); num(m, 5, 1); num(m, 8, posY); num(m, 9, 1);
         return packet(3076, m);
+    }
+
+    /** Pindah peta saat bermain: game hanya memuat ulang peta lewat pesan "reconnect scene". */
+    static byte[] changeScene() {
+        ByteArrayOutputStream m = new ByteArrayOutputStream();
+        num(m, 1, mapId); num(m, 2, 1); num(m, 4, posY); num(m, 5, posX); num(m, 8, 1001);
+        return packet(1045, m);
     }
 
     static byte[] enterGame() {
