@@ -109,6 +109,10 @@ public class Server implements Runnable {
             num(b, 1, System.currentTimeMillis() / 1000);
             return packet(1052, b);
         }
+        if (id == 2479) {            // Hadiah offline -> belum ada: waktu, exp, uang, barang = 0
+            for (int f = 1; f <= 4; f++) num(b, f, 0);
+            return packet(2480, b);
+        }
         if (id == 1035) {            // Masuk game -> data peta lalu data karakter
             return enterGame();
         }
