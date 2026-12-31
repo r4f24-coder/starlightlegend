@@ -102,7 +102,7 @@ public class Server implements Runnable {
         if (id == 1037) {            // LoginScene (peta dan posisi masih tebakan)
             num(b, 2, 1); num(b, 3, System.currentTimeMillis() / 1000); num(b, 4, 1);
             num(b, 5, 500); num(b, 6, 500); num(b, 7, 1); num(b, 8, 1001); num(b, 10, 0);
-            num(b, 11, 0); text(b, 12, "Pemain"); text(b, 13, "pemain"); num(b, 16, 0);
+            num(b, 11, created ? 1 : 0); text(b, 12, charName); text(b, 13, "pemain"); num(b, 16, 0);
             return packet(1038, b);
         }
         if (id == 1051) {            // Ping -> waktu server
@@ -116,10 +116,11 @@ public class Server implements Runnable {
             byte[] profile = field(data, 1);
             byte[] name = field(profile, 14);
             charName = new String(name, java.nio.charset.StandardCharsets.UTF_8);
-            sex = number(profile, 3, 1);
+            sex = number(profile, 3, 0); // 0 tidak selalu dikirim, jadi bawaannya 0
             metier = number(profile, 10, 1);
             hair = 14; // rambut 0 tidak ada filenya, pakai model yang tersedia
             face = Math.max(1, number(profile, 12, 1));
+            save();
             num(b, 1, 1); text(b, 2, new String(name, java.nio.charset.StandardCharsets.UTF_8));
             num(b, 3, 1); num(b, 4, 1); num(b, 5, System.currentTimeMillis() / 1000);
             return packet(1042, b);
@@ -127,6 +128,8 @@ public class Server implements Runnable {
         return null;
     }
 
+    static java.io.File saveFile;
+    static boolean created = false;
     static String charName = "Pemain";
     static long sex = 1, metier = 1, hair = 14, face = 1;
 
@@ -134,7 +137,28 @@ public class Server implements Runnable {
     static final int MAP_ID = 1, POS_X = 10, POS_Y = 18;
 
     /** Sub-bagian data karakter yang wajib ada walau kosong. */
-    static final String EMPTY_PARTS = "42740a0012001a061a003a007a00221f1a1bca0200f20200fa0200820300aa0300ba0500c20500ca05009a06002a002a003224520062006a00da0100f201009a0200c20200ea0200f202008a03009203009a0300a203003a0042060a00120062004a0052005a0062006a0732003a00e2010072007a00a201022200e20100e20200ea0200f202008203008a0300";
+    static final String EMPTY_PARTS = "427a0a02082812001a061a003a007a00221f1a1bca0200f20200fa0200820300aa0300ba0500c20500ca05009a06002a002a003224520062006a00da0100f201009a0200c20200ea0200f202008a03009203009a0300a203003a0042060a00120062004a020828520208285a0062006a0732003a00e2010072007a00a201022200e20100e20200ea0200f202008203008a0300";
+
+    /** Simpan karakter: nama, kelamin, kelas. */
+    static void save() {
+        created = true;
+        if (saveFile == null) return;
+        try (DataOutputStream o = new DataOutputStream(new FileOutputStream(saveFile))) {
+            o.writeUTF(charName); o.writeLong(sex); o.writeLong(metier);
+        } catch (IOException e) {
+            log("gagal simpan: " + e);
+        }
+    }
+
+    static void load() {
+        if (saveFile == null || !saveFile.isFile()) return;
+        try (DataInputStream i = new DataInputStream(new FileInputStream(saveFile))) {
+            charName = i.readUTF(); sex = i.readLong(); metier = i.readLong();
+            created = true;
+        } catch (IOException e) {
+            log("gagal baca simpanan: " + e);
+        }
+    }
 
     static byte[] enterGame() {
         ByteArrayOutputStream all = new ByteArrayOutputStream();

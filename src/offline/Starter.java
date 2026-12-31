@@ -29,6 +29,8 @@ public class Starter extends ContentProvider {
         // Tandai "paket peta sudah lengkap" agar game tidak mengunduh dari server lama.
         writeBytes(new File(game, ".partpackage"), new byte[16]);
         redirectAdminServer(new File(game, "GameConfig.xml"));
+        Server.saveFile = new File(getContext().getFilesDir(), "karakter.dat");
+        Server.load();
         Thread t = new Thread(new Server());
         t.setDaemon(true);
         t.start();
