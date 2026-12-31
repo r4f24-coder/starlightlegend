@@ -142,6 +142,9 @@ public class Server implements Runnable {
         return null;
     }
 
+    /** Nilai dari menu GM; dipakai saat game masuk berikutnya. */
+    static volatile int gmLevel = 1, gmVip = 0, gmMoney = 0, gmDiamond = 0;
+
     static java.io.File saveFile;
     static boolean created = false;
     static String charName = "Pemain";
@@ -206,7 +209,8 @@ public class Server implements Runnable {
         for (int part = 0; part < 2; part++) {
             ByteArrayOutputStream p = new ByteArrayOutputStream();
             num(p, 1, part); num(p, 2, 1); num(p, 3, 1001); num(p, 4, metier); num(p, 5, sex);
-            num(p, 6, 1); num(p, 9, posY); num(p, 10, posX); num(p, 11, 1);
+            num(p, 6, gmLevel); num(p, 13, gmMoney); num(p, 14, gmDiamond); num(p, 17, gmVip);
+            num(p, 9, posY); num(p, 10, posX); num(p, 11, 1);
             num(p, 21, 1000); num(p, 22, 1000); num(p, 24, 100);
             // tampilan bawaan tiap kelas, diambil dari templat game (sex 0 = laki-laki, 1 = perempuan)
             int k = (int) Math.max(1, Math.min(4, metier)) - 1, s = sex == 1 ? 1 : 0;

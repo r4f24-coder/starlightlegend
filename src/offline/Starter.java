@@ -31,6 +31,7 @@ public class Starter extends ContentProvider {
         redirectAdminServer(new File(game, "GameConfig.xml"));
         Server.saveFile = new File(getContext().getFilesDir(), "karakter.dat");
         Server.load();
+        Gm.start((android.app.Application) getContext().getApplicationContext());
         Thread t = new Thread(new Server());
         t.setDaemon(true);
         t.start();
