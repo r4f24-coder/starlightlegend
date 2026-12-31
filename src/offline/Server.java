@@ -120,6 +120,7 @@ public class Server implements Runnable {
             metier = number(profile, 10, 1);
             hair = 14; // rambut 0 tidak ada filenya, pakai model yang tersedia
             face = Math.max(1, number(profile, 12, 1));
+            log("karakter baru: kelamin=" + sex + " kelas=" + metier);
             save();
             num(b, 1, 1); text(b, 2, new String(name, java.nio.charset.StandardCharsets.UTF_8));
             num(b, 3, 1); num(b, 4, 1); num(b, 5, System.currentTimeMillis() / 1000);
@@ -137,7 +138,8 @@ public class Server implements Runnable {
     static final int MAP_ID = 1, POS_X = 10, POS_Y = 18;
 
     /** Sub-bagian data karakter yang wajib ada walau kosong. */
-    static final String EMPTY_PARTS = "427a0a02082812001a061a003a007a00221f1a1bca0200f20200fa0200820300aa0300ba0500c20500ca05009a06002a002a003224520062006a00da0100f201009a0200c20200ea0200f202008a03009203009a0300a203003a0042060a00120062004a020828520208285a0062006a0732003a00e2010072007a00a201022200e20100e20200ea0200f202008203008a0300";
+    static final String EMPTY_PARTS = "a201022200e20100e20200ea0200f202008203008a0300";
+    static final String PROPERTY_PARTS = "0a02082812001a061a003a007a00221f1a1bca0200f20200fa0200820300aa0300ba0500c20500ca05009a06002a002a003224520062006a00da0100f201009a0200c20200ea0200f202008a03009203009a0300a203003a0042060a00120062004a0208285202082862006a0732003a00e2010072007a00";
 
     /** Simpan karakter: nama, kelamin, kelas. */
     static void save() {
@@ -171,14 +173,47 @@ public class Server implements Runnable {
             num(p, 1, part); num(p, 2, 1); num(p, 3, 1001); num(p, 4, metier); num(p, 5, sex);
             num(p, 6, 1); num(p, 9, POS_Y); num(p, 10, POS_X); num(p, 11, 1);
             num(p, 21, 1000); num(p, 22, 1000); num(p, 24, 100);
-            num(p, 25, face); num(p, 26, hair); num(p, 55, System.currentTimeMillis() / 1000);
-            for (int i = 0; i < EMPTY_PARTS.length(); i += 2) {
-                p.write(Integer.parseInt(EMPTY_PARTS.substring(i, i + 2), 16));
-            }
+            // tampilan bawaan tiap kelas, diambil dari templat game (sex 0 = laki-laki, 1 = perempuan)
+            int k = (int) Math.max(1, Math.min(4, metier)) - 1, s = sex == 1 ? 1 : 0;
+            num(p, 25, FACE[s][k]); num(p, 26, HAIR[s][k]); num(p, 27, k + 1 + 100 * s);
+            num(p, 55, System.currentTimeMillis() / 1000);
+            hex(p, EMPTY_PARTS);
+
+            ByteArrayOutputStream equip = new ByteArrayOutputStream();
+            num(equip, 1, 16);
+            item(equip, 2500 + 20 * k, 4, 2001); // baju
+            item(equip, 1000 + 20 * k, 7, 2002); // senjata
+            ByteArrayOutputStream property = new ByteArrayOutputStream();
+            hex(property, PROPERTY_PARTS);
+            sub(property, 11, equip);
+            sub(p, 8, property);
             byte[] pro = packet(2048, p);
             all.write(pro, 0, pro.length);
         }
         return all.toByteArray();
+    }
+
+    static final int[][] HAIR = {{1, 2, 3, 23}, {50, 51, 52, 75}};
+    static final int[][] FACE = {{1, 2, 3, 7}, {4, 5, 6, 8}};
+
+    static void hex(ByteArrayOutputStream o, String h) {
+        for (int i = 0; i < h.length(); i += 2) o.write(Integer.parseInt(h.substring(i, i + 2), 16));
+    }
+
+    static void sub(ByteArrayOutputStream o, int field, ByteArrayOutputStream body) {
+        varint(o, field << 3 | 2); varint(o, body.size());
+        o.write(body.toByteArray(), 0, body.size());
+    }
+
+    /** Satu perlengkapan di dalam kotak barang. */
+    static void item(ByteArrayOutputStream box, int id, int slot, int guid) {
+        ByteArrayOutputStream detail = new ByteArrayOutputStream(), content = new ByteArrayOutputStream();
+        num(detail, 1, 1); num(detail, 2, 2);
+        sub(content, 1, detail);
+        ByteArrayOutputStream it = new ByteArrayOutputStream();
+        num(it, 1, id); num(it, 2, 1); num(it, 3, slot); num(it, 7, guid);
+        sub(it, 9, content);
+        sub(box, 2, it);
     }
 
     static long number(byte[] d, int wanted, long fallback) {
