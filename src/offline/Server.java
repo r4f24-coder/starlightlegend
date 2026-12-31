@@ -153,8 +153,11 @@ public class Server implements Runnable {
     /** Titik muncul di peta 1 (desa pemula), dalam petak 40 piksel. */
     static final int MAP_ID = 1, POS_X = 10, POS_Y = 18;
 
-    /** Sub-bagian data karakter yang wajib ada walau kosong. */
-    static final String EMPTY_PARTS = "a201022200e20100e20200ea0200f202008203008a0300";
+    /**
+     * Sub-bagian data karakter yang wajib ada walau kosong. Bagian pertama berisi 4 slot formasi pet
+     * bertanda kosong (index -1); tanpa itu tampilan peta Field error dan loading tidak pernah selesai.
+     */
+    static final String EMPTY_PARTS = "a201220a0608ffffffff0f0a0608ffffffff0f0a0608ffffffff0f0a0608ffffffff0f2200e20100e20200ea0200f202008203008a0300";
     static final String PROPERTY_PARTS = "0a02082812001a061a003a007a00221f1a1bca0200f20200fa0200820300aa0300ba0500c20500ca05009a06002a002a003224520062006a00da0100f201009a0200c20200ea0200f202008a03009203009a0300a203003a0042060a00120062004a0208285202082862006a0732003a00e2010072007a00";
 
     /** Simpan karakter: nama, kelamin, kelas. */
