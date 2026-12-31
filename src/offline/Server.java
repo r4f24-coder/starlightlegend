@@ -236,7 +236,17 @@ public class Server implements Runnable {
             byte[] pro = packet(2048, p);
             all.write(pro, 0, pro.length);
         }
+        byte[] stats = refreshProperty();
+        all.write(stats, 0, stats.length);
         return all.toByteArray();
+    }
+
+    /** Kekuatan karakter. Tanpa kecepatan (15) dan lompat (14), karakter tidak bisa bergerak. */
+    static byte[] refreshProperty() {
+        ByteArrayOutputStream m = new ByteArrayOutputStream();
+        num(m, 1, 1001); num(m, 2, 1000); num(m, 3, 1000);
+        num(m, 14, 700); num(m, 15, 300); // nilai bawaan semua kelas di templat game
+        return packet(2111, m);
     }
 
     static final int[][] HAIR = {{1, 2, 3, 23}, {50, 51, 52, 75}};
