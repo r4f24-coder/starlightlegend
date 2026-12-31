@@ -113,6 +113,15 @@ public class Server implements Runnable {
             for (int f = 1; f <= 4; f++) num(b, f, 0);
             return packet(2480, b);
         }
+        if (id == 3094) {            // Menu tujuan: jumlah pemain per peta (tidak ada pemain lain)
+            num(b, 3, 0);
+            return packet(3095, b);
+        }
+        if (id == 2086) {            // Pindah peta
+            int target = (int) number(data, 2, mapId);
+            log("pindah ke peta " + target);
+            return moveTo(target);
+        }
         if (id == 1035) {            // Masuk game -> data peta lalu data karakter
             return enterGame();
         }
@@ -166,16 +175,38 @@ public class Server implements Runnable {
         }
     }
 
+    static int mapId = MAP_ID, posX = POS_X, posY = POS_Y;
+
+    /** Titik muncul tiap tujuan, "peta:x:y" dalam petak, diambil dari berkas peta game. */
+    static final String SPAWNS = "2:12:33;3:6:44;4:39:23;5:13:43;1000:8:31;1001:9:67;1002:8:25;1003:7:23;1004:8:11;1020:6:11;1021:8:7;1022:8:23;1023:29:16;1024:18:13;1025:34:10;1026:19:12;1027:21:12;1028:26:22;1029:9:6;1030:7:8;1031:7:7;1032:9:8;1033:9:11;1034:40:15;1035:10:18;1036:15:9;1037:24:11;1038:12:9;1039:11:7;1040:9:13;1041:89:19;1042:9:12;1043:37:9;1044:47:15;1045:68:64;1046:60:13;1047:53:13;1048:64:8;1049:37:6;1050:8:9;1051:10:9;1052:8:23;1060:10:19;1061:60:22;1062:10:20;1063:11:20;1064:9:21;1065:9:23;1066:11:6;1067:11:6;1068:8:28;1069:11:36;1070:35:8;1071:40:8;1072:7:33;1073:15:36;1074:19:9;1075:15:9;1076:15:37;1077:17:6;1080:27:6;1081:8:11;1082:9:13;1083:62:17;1084:9:6;1085:37:7;1086:10:21;1087:9:14;1088:9:34;1089:9:37;1090:36:9;1091:36:12;1092:37:9;1093:35:17;1094:62:8;1100:10:10;1101:10:37;1102:15:67;1103:10:35;1104:13:35;1105:11:8;1106:12:37;1107:7:23;1108:24:10;1109:40:21;1110:7:8;1111:10:7;1112:9:11;1113:12:10;1120:7:23;1121:6:23;1122:7:23;1123:6:23;1124:6:23;1125:6:9;1126:5:23;1127:8:37;1128:6:10;1129:8:31;1130:10:37;1131:8:31;1132:8:31;1133:7:31;1134:7:31;1135:8:23;1136:6:23;1137:32:23;1138:32:23;1139:32:23;1140:8:31;1200:8:31;1201:8:22;1202:16:61;1203:7:37;1204:7:11;1205:8:11;1206:64:30;1207:6:12;1208:8:12;1209:4:35;1:10:18";
+
+    static byte[] moveTo(int target) {
+        for (String entry : SPAWNS.split(";")) {
+            String[] v = entry.split(":");
+            if (Integer.parseInt(v[0]) == target) {
+                mapId = target; posX = Integer.parseInt(v[1]); posY = Integer.parseInt(v[2]);
+                return mapNotice();
+            }
+        }
+        log("peta belum dikenal: " + target);
+        return null;
+    }
+
+    static byte[] mapNotice() {
+        ByteArrayOutputStream m = new ByteArrayOutputStream();
+        num(m, 2, mapId); num(m, 3, 1); num(m, 4, posX); num(m, 5, 1); num(m, 8, posY); num(m, 9, 1);
+        return packet(3076, m);
+    }
+
     static byte[] enterGame() {
         ByteArrayOutputStream all = new ByteArrayOutputStream();
-        ByteArrayOutputStream m = new ByteArrayOutputStream();
-        num(m, 2, MAP_ID); num(m, 3, 1); num(m, 4, POS_X); num(m, 5, 1); num(m, 8, POS_Y); num(m, 9, 1);
-        byte[] map = packet(3076, m);
+        mapId = MAP_ID; posX = POS_X; posY = POS_Y;
+        byte[] map = mapNotice();
         all.write(map, 0, map.length);
         for (int part = 0; part < 2; part++) {
             ByteArrayOutputStream p = new ByteArrayOutputStream();
             num(p, 1, part); num(p, 2, 1); num(p, 3, 1001); num(p, 4, metier); num(p, 5, sex);
-            num(p, 6, 1); num(p, 9, POS_Y); num(p, 10, POS_X); num(p, 11, 1);
+            num(p, 6, 1); num(p, 9, posY); num(p, 10, posX); num(p, 11, 1);
             num(p, 21, 1000); num(p, 22, 1000); num(p, 24, 100);
             // tampilan bawaan tiap kelas, diambil dari templat game (sex 0 = laki-laki, 1 = perempuan)
             int k = (int) Math.max(1, Math.min(4, metier)) - 1, s = sex == 1 ? 1 : 0;
