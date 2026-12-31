@@ -26,6 +26,8 @@ public class Starter extends ContentProvider {
                 + "port=\"9000\" status=\"1\" world=\"1\" mark=\"0\" channel=\"0\" placard=\"\"/></root>");
         write(new File(game, "updateConfig.xml"),
                 "<root><android><url>127.0.0.1:8080</url><ver>40</ver><loginPackage>off</loginPackage></android></root>");
+        // Tandai "paket peta sudah lengkap" agar game tidak mengunduh dari server lama.
+        writeBytes(new File(game, ".partpackage"), new byte[16]);
         redirectAdminServer(new File(game, "GameConfig.xml"));
         Thread t = new Thread(new Server());
         t.setDaemon(true);
@@ -42,6 +44,15 @@ public class Starter extends ContentProvider {
             write(f, text.replaceAll("<gmServer>[^<]*</gmServer>", "<gmServer>127.0.0.1:8080</gmServer>"));
         } catch (Exception e) {
             System.out.println("OFFLINE gagal ubah " + f + ": " + e);
+        }
+    }
+
+    private static void writeBytes(File f, byte[] data) {
+        try (FileOutputStream o = new FileOutputStream(f)) {
+            o.write(data);
+            System.out.println("OFFLINE tulis " + f);
+        } catch (Exception e) {
+            System.out.println("OFFLINE gagal tulis " + f + ": " + e);
         }
     }
 

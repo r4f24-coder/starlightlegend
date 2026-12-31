@@ -118,8 +118,8 @@ public class Server implements Runnable {
             charName = new String(name, java.nio.charset.StandardCharsets.UTF_8);
             sex = number(profile, 3, 1);
             metier = number(profile, 10, 1);
-            hair = number(profile, 11, 1);
-            face = number(profile, 12, 1);
+            hair = 14; // rambut 0 tidak ada filenya, pakai model yang tersedia
+            face = Math.max(1, number(profile, 12, 1));
             num(b, 1, 1); text(b, 2, new String(name, java.nio.charset.StandardCharsets.UTF_8));
             num(b, 3, 1); num(b, 4, 1); num(b, 5, System.currentTimeMillis() / 1000);
             return packet(1042, b);
@@ -128,7 +128,7 @@ public class Server implements Runnable {
     }
 
     static String charName = "Pemain";
-    static long sex = 1, metier = 1, hair = 1, face = 1;
+    static long sex = 1, metier = 1, hair = 14, face = 1;
 
     /** Titik muncul di peta 1 (desa pemula), dalam petak 40 piksel. */
     static final int MAP_ID = 1, POS_X = 10, POS_Y = 18;
