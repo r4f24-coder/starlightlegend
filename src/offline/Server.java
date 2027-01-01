@@ -107,7 +107,7 @@ public class Server implements Runnable {
         }
         if (id == 1051) {            // Ping -> waktu server
             num(b, 1, System.currentTimeMillis() / 1000);
-            return join(packet(1052, b), respawn());
+            return join(packet(1052, b), Monsters.tick());
         }
         if (id == 2479) {            // Hadiah offline -> belum ada: waktu, exp, uang, barang = 0
             for (int f = 1; f <= 4; f++) num(b, f, 0);
@@ -123,7 +123,7 @@ public class Server implements Runnable {
             return moveTo(target);
         }
         if (id == 2368) {            // Serangan: game sendiri yang menentukan monster mana yang kena
-            return attack(data);
+            return Monsters.attack(data, 100 * gmDamage);
         }
         if (id == 1035) {            // Masuk game -> data peta lalu data karakter
             return enterGame();
@@ -146,7 +146,7 @@ public class Server implements Runnable {
     }
 
     /** Nilai dari menu GM; dipakai saat game masuk berikutnya. */
-    static volatile int gmLevel = 1, gmVip = 0, gmMoney = 0, gmDiamond = 0;
+    static volatile int gmLevel = 1, gmVip = 0, gmMoney = 0, gmDiamond = 0, gmDamage = 1;
 
     static java.io.File saveFile;
     static boolean created = false;
@@ -194,7 +194,7 @@ public class Server implements Runnable {
             String[] v = entry.split(":");
             if (Integer.parseInt(v[0]) == target) {
                 mapId = target; posX = Integer.parseInt(v[1]); posY = Integer.parseInt(v[2]);
-                return join(changeScene(), spawnMonsters());
+                return join(changeScene(), Monsters.spawn(mapId));
             }
         }
         log("peta belum dikenal: " + target);
@@ -214,96 +214,16 @@ public class Server implements Runnable {
         return packet(1045, m);
     }
 
-    // ---- Monster ----
-
-    /** Monster yang hidup atau baru mati: id entitas -> {templat, level, HP, HP penuh, x}. */
-    static final java.util.Map<Integer, int[]> monsters = new java.util.LinkedHashMap<>();
-    static int nextMonster = 5000;
-    static final int DAMAGE = 100;
-    /** HP penuh templat monster 27000..27013 (level 1 sampai 10) dari data game. */
-    static final int[] MONSTER_HP = {250, 300, 350, 400, 450, 1000, 500, 550, 1200, 600, 650, 2000, 1600, 2000};
-    static final int[] MONSTER_LEVEL = {1, 2, 3, 4, 5, 5, 6, 7, 7, 8, 9, 9, 10, 10};
-
     static byte[] join(byte[] a, byte[] b) {
         byte[] r = java.util.Arrays.copyOf(a, a.length + b.length);
         System.arraycopy(b, 0, r, a.length, b.length);
         return r;
     }
 
-    /** Peta Field (1000 ke atas) diisi enam monster di sekitar titik muncul. */
-    static byte[] spawnMonsters() {
-        monsters.clear();
-        if (mapId < 1000) return new byte[0];
-        int[] offset = {4, 7, 10, 13, 16, 19};
-        ByteArrayOutputStream list = new ByteArrayOutputStream();
-        for (int i = 0; i < offset.length; i++) {
-            addMonster(list, (mapId + i % 3) % MONSTER_HP.length, posX + offset[i]);
-        }
-        log("monster dimunculkan di peta " + mapId);
-        return packet(CREATE_NPC, list);
-    }
-
-    static final int CREATE_NPC = 2050;
-
-    static void addMonster(ByteArrayOutputStream list, int kind, int x) {
-        int id = nextMonster++, hp = MONSTER_HP[kind];
-        monsters.put(id, new int[] {kind, MONSTER_LEVEL[kind], hp, hp, x});
-        ByteArrayOutputStream m = new ByteArrayOutputStream();
-        num(m, 1, id); num(m, 2, 2); num(m, 3, 100); num(m, 4, MONSTER_LEVEL[kind]);
-        num(m, 5, hp); num(m, 7, hp); num(m, 9, x); num(m, 10, posY); num(m, 11, 0);
-        num(m, 12, 27000 + kind); num(m, 25, 1);
-        sub(list, 1, m);
-    }
-
-    /** Dipanggil tiap ping: singkirkan monster mati dan munculkan penggantinya. */
-    static byte[] respawn() {
-        ByteArrayOutputStream gone = new ByteArrayOutputStream(), list = new ByteArrayOutputStream();
-        java.util.List<int[]> dead = new java.util.ArrayList<>();
-        java.util.Iterator<java.util.Map.Entry<Integer, int[]>> it = monsters.entrySet().iterator();
-        while (it.hasNext()) {
-            java.util.Map.Entry<Integer, int[]> e = it.next();
-            if (e.getValue()[2] <= 0) {
-                num(gone, 1, e.getKey());
-                dead.add(e.getValue());
-                it.remove();
-            }
-        }
-        if (dead.isEmpty()) return new byte[0];
-        for (int[] d : dead) addMonster(list, d[0], d[4]);
-        return join(packet(3075, gone), packet(CREATE_NPC, list));
-    }
-
-    static byte[] attack(byte[] data) {
-        byte[] out = new byte[0];
-        int[] p = {0};
-        while (p[0] < data.length) {
-            long key = readVarint(data, p);
-            if ((key & 7) == 2) {
-                p[0] += (int) Math.max(0, readVarint(data, p));
-                continue;
-            }
-            long v = readVarint(data, p);
-            if (key >>> 3 != 2) continue;
-            int[] m = monsters.get((int) v);
-            if (m == null || m[2] <= 0) continue;
-            m[2] = Math.max(0, m[2] - DAMAGE);
-            log("kena monster " + v + " sisa HP " + m[2]);
-            ByteArrayOutputStream hp = new ByteArrayOutputStream();
-            num(hp, 1, v); num(hp, 2, m[2]); num(hp, 3, m[3]);
-            out = join(out, packet(2175, hp));
-            if (m[2] == 0) {
-                ByteArrayOutputStream die = new ByteArrayOutputStream();
-                num(die, 1, v);
-                out = join(out, packet(2081, die));
-            }
-        }
-        return out;
-    }
-
     static byte[] enterGame() {
         ByteArrayOutputStream all = new ByteArrayOutputStream();
         mapId = MAP_ID; posX = POS_X; posY = POS_Y;
-        monsters.clear();
+        Monsters.clear();
         byte[] map = mapNotice();
         all.write(map, 0, map.length);
         for (int part = 0; part < 2; part++) {
