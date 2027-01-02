@@ -17,10 +17,10 @@ import android.widget.Toast;
 
 /** Tombol "GM" di atas layar game, dengan penggeser level, VIP, emas, dan berlian. */
 public class Gm implements Application.ActivityLifecycleCallbacks {
-    private static final String[] NAMES = {"Level", "VIP", "Emas", "Berlian", "Damage x"};
-    private static final int[] MIN = {1, 0, 0, 0, 1};
-    private static final int[] MAX = {90, 12, 1000, 1000, 100};
-    private static final int[] STEP = {1, 1, 100000, 1000, 1};
+    private static final String[] NAMES = {"Level", "VIP", "Emas", "Berlian", "Damage x", "Defense x"};
+    private static final int[] MIN = {1, 0, 0, 0, 1, 1};
+    private static final int[] MAX = {90, 12, 1000, 1000, 100, 100};
+    private static final int[] STEP = {1, 1, 100000, 1000, 1, 1};
     private static final String TAG = "tombol-gm";
 
     static void start(Application app) {
@@ -34,6 +34,7 @@ public class Gm implements Application.ActivityLifecycleCallbacks {
         Server.gmMoney = p.getInt("Emas", 0);
         Server.gmDiamond = p.getInt("Berlian", 0);
         Server.gmDamage = p.getInt("Damage x", 1);
+        Server.gmDefense = p.getInt("Defense x", 1);
     }
 
     @Override public void onActivityResumed(final Activity a) {

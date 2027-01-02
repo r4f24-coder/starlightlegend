@@ -11,7 +11,7 @@ class Monsters {
     private static final int PATROL = 3; // petak ke kiri/kanan dari tempat asal
 
     private static class M {
-        int id, template, level, hp, maxHp, homeX, x, y;
+        int id, template, level, hp, maxHp, attack, skill, homeX, x, y;
     }
 
     private static final Map<Integer, M> alive = new LinkedHashMap<>();
@@ -43,6 +43,11 @@ class Monsters {
                 if (t == null) continue;
                 m.level = ((Number) t.get("initLevel")).intValue();
                 m.maxHp = ((Number) t.get("hPMax")).intValue();
+                m.attack = ((Number) t.get("physicAttack")).intValue();
+                Object skills = t.get("skills");
+                if (skills instanceof Map && !((Map<?, ?>) skills).isEmpty()) {
+                    m.skill = ((Number) ((Map<?, ?>) skills).values().iterator().next()).intValue();
+                }
                 add(list, m);
             }
             Server.log("monster di peta " + mapId + ": " + alive.size());
@@ -88,7 +93,7 @@ class Monsters {
             out = Server.join(Server.packet(3075, gone), Server.packet(2050, list));
         }
         for (M m : alive.values()) {
-            if (m.hp < m.maxHp || random.nextBoolean()) continue; // yang sedang dipukul tetap diam
+            if (m.hp < m.maxHp || near(m) || random.nextBoolean()) continue; // yang sedang bertarung tetap diam
             int to = Math.max(1, m.homeX + random.nextInt(2 * PATROL + 1) - PATROL);
             if (to == m.x) continue;
             ByteArrayOutputStream path = new ByteArrayOutputStream();
@@ -98,6 +103,56 @@ class Monsters {
             out = Server.join(out, Server.packet(3073, path));
         }
         return out;
+    }
+
+    // ---- Serangan monster ----
+
+    static final int MAX_HP = 1000;
+    private static int playerHp = MAX_HP, playerX, playerY, quiet;
+
+    /** Posisi pemain dalam piksel, dari pesan gerak game. */
+    static synchronized void playerAt(long x, long y) {
+        playerX = (int) x / 40;
+        playerY = (int) y / 40;
+    }
+
+    static synchronized void resetPlayer() { playerHp = MAX_HP; }
+
+    private static boolean near(M m) {
+        return Math.abs(m.x - playerX) <= 3 && Math.abs(m.y - playerY) <= 1;
+    }
+
+    /** Dipanggil tiap 2 detik: monster di dekat pemain memukul; kalau aman, HP pulih pelan-pelan. */
+    static synchronized byte[] strike(int defense) {
+        byte[] out = new byte[0];
+        int attackers = 0;
+        for (M m : alive.values()) {
+            if (m.hp <= 0 || !near(m) || attackers >= 3) continue;
+            attackers++;
+            int damage = Math.max(1, m.attack / Math.max(1, defense));
+            playerHp = Math.max(1, playerHp - damage); // tidak sampai mati: layar mati belum ditangani
+            ByteArrayOutputStream r = new ByteArrayOutputStream();
+            Server.num(r, 1, 3); Server.num(r, 2, damage); Server.num(r, 3, playerHp);
+            Server.num(r, 4, 0); Server.num(r, 5, 0);
+            ByteArrayOutputStream target = new ByteArrayOutputStream();
+            Server.num(target, 1, 1001);
+            Server.sub(target, 2, r);
+            ByteArrayOutputStream f = new ByteArrayOutputStream();
+            Server.num(f, 1, m.id); Server.num(f, 2, m.skill);
+            Server.sub(f, 3, target);
+            out = Server.join(out, Server.packet(2404, f));
+        }
+        if (attackers > 0) {
+            quiet = 0;
+            Server.log("diserang " + attackers + " monster, HP " + playerHp);
+        } else if (playerHp < MAX_HP && ++quiet >= 2) {
+            playerHp = Math.min(MAX_HP, playerHp + 100);
+        } else {
+            return out;
+        }
+        ByteArrayOutputStream hp = new ByteArrayOutputStream();
+        Server.num(hp, 1, 1001); Server.num(hp, 2, playerHp); Server.num(hp, 3, MAX_HP);
+        return Server.join(out, Server.packet(2175, hp));
     }
 
     /** Daftar sasaran dikirim game (field 2); server mengurangi HP dan menyatakan mati. */

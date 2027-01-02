@@ -59,17 +59,38 @@ public class Server implements Runnable {
         try (Socket s = c) {
             DataInputStream in = new DataInputStream(s.getInputStream());
             OutputStream out = s.getOutputStream();
+            boolean pulsing = false;
             while (true) {
                 int total = u16(in), id = u16(in), size = u16(in);
                 if (total < 6 || size > total - 6) return;
                 byte[] data = new byte[total - 6];
                 in.readFully(data);
                 log("terima id=" + id + " ukuran=" + size);
-                byte[] answer = reply(id, data);
-                if (answer != null) { out.write(answer); out.flush(); }
+                send(out, reply(id, data));
+                if (id == 1035 && !pulsing) {
+                    pulsing = true;
+                    new Thread(() -> pulse(s, out)).start();
+                }
             }
         } catch (IOException e) {
             log("koneksi selesai: " + e);
+        }
+    }
+
+    static void send(OutputStream out, byte[] data) throws IOException {
+        if (data == null || data.length == 0) return;
+        synchronized (out) { out.write(data); out.flush(); }
+    }
+
+    /** Detak permainan tiap 2 detik selama koneksi hidup. */
+    static void pulse(Socket s, OutputStream out) {
+        try {
+            while (!s.isClosed()) {
+                Thread.sleep(2000);
+                send(out, Monsters.strike(gmDefense));
+            }
+        } catch (IOException | InterruptedException e) {
+            log("detak berhenti: " + e);
         }
     }
 
@@ -122,6 +143,10 @@ public class Server implements Runnable {
             log("pindah ke peta " + target);
             return moveTo(target);
         }
+        if (id == 3087) {            // Gerak pemain: dipakai agar monster tahu posisimu
+            Monsters.playerAt(number(data, 3, 0), number(data, 4, 0));
+            return null;
+        }
         if (id == 2368) {            // Serangan: game sendiri yang menentukan monster mana yang kena
             return Monsters.attack(data, 100 * gmDamage);
         }
@@ -146,7 +171,7 @@ public class Server implements Runnable {
     }
 
     /** Nilai dari menu GM; dipakai saat game masuk berikutnya. */
-    static volatile int gmLevel = 1, gmVip = 0, gmMoney = 0, gmDiamond = 0, gmDamage = 1;
+    static volatile int gmLevel = 1, gmVip = 0, gmMoney = 0, gmDiamond = 0, gmDamage = 1, gmDefense = 1;
 
     static java.io.File saveFile;
     static boolean created = false;
@@ -194,6 +219,8 @@ public class Server implements Runnable {
             String[] v = entry.split(":");
             if (Integer.parseInt(v[0]) == target) {
                 mapId = target; posX = Integer.parseInt(v[1]); posY = Integer.parseInt(v[2]);
+                Monsters.playerAt(posX * 40 + 20, posY * 40 + 39);
+                Monsters.resetPlayer();
                 return join(changeScene(), Monsters.spawn(mapId));
             }
         }
@@ -224,6 +251,7 @@ public class Server implements Runnable {
         ByteArrayOutputStream all = new ByteArrayOutputStream();
         mapId = MAP_ID; posX = POS_X; posY = POS_Y;
         Monsters.clear();
+        Monsters.resetPlayer();
         byte[] map = mapNotice();
         all.write(map, 0, map.length);
         for (int part = 0; part < 2; part++) {
