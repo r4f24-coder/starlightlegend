@@ -131,6 +131,11 @@ class Monsters {
             attackers++;
             int damage = Math.max(1, m.attack / Math.max(1, defense));
             playerHp = Math.max(1, playerHp - damage); // tidak sampai mati: layar mati belum ditangani
+            // "prepare skill": memutar animasi serangan dan menghadapkan monster ke pemain
+            ByteArrayOutputStream swing = new ByteArrayOutputStream();
+            Server.num(swing, 1, m.id); Server.num(swing, 2, m.skill); Server.num(swing, 3, m.x);
+            Server.num(swing, 4, m.y); Server.num(swing, 5, playerX < m.x ? 4 : 0); Server.num(swing, 6, 1001);
+            out = Server.join(out, Server.packet(2414, swing));
             ByteArrayOutputStream r = new ByteArrayOutputStream();
             Server.num(r, 1, 3); Server.num(r, 2, damage); Server.num(r, 3, playerHp);
             Server.num(r, 4, 0); Server.num(r, 5, 0);
